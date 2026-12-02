@@ -122,7 +122,7 @@ Cube uses an extended Bitcoin script with splicing, better memory management, an
 | OP_BLAKE2BVAR         | 0xac     | 10 + (1 * outsize) | preimage outsize | hash    | The input is hashed using Blake2b with the output size from stack.           |
 | OP_BLAKE2SVAR         | 0xad     | 10 + (1 * outsize) | preimage outsize | hash    | The input is hashed using Blake2s with the output size from stack.           |
 
-## Secp
+## Secp256k1
 
 | Opcode                    | Bytecode | Ops          | Input            | Output              | Description                                                                |
 |:--------------------------|:---------|:-------------|:-----------------|:--------------------|:---------------------------------------------------------------------------|
@@ -130,9 +130,6 @@ Cube uses an extended Bitcoin script with splicing, better memory management, an
 | OP_SECPSCALARMUL          | 0xaf     | 10           | scalar scalar    | scalar              | Multiplies two secp scalars.                                               |
 | OP_SECPPOINTADD           | 0xb0     | 50           | point point      | point               | Adds two secp points.                                                      |
 | OP_SECPPOINTMUL           | 0xb1     | 50           | point scalar     | point               | Multiplies a secp point by a secp scalar.                                  |
-| OP_PUSHSECPGENERATORPOINT | 0xb2     | 50           | -                | point               | Pushes generator point into stack.                                         |
-| OP_ISZEROSECPSCALAR       | 0xb3     | 50           | scalar           | scalar true / false | Returns whether the scalar is zero.                                        |
-| OP_ISINFINITESECPPOINT    | 0xb4     | 50           | point            | point true / false  | Returns whether the point is at infinity.                                  |
 
 ## Digital signatures
 
@@ -148,10 +145,9 @@ Cube uses an extended Bitcoin script with splicing, better memory management, an
 | Opcode         | Bytecode | Ops | Input                | Output                 | Description                                                                      |
 |:---------------|:---------|:----|:---------------------|:-----------------------|:---------------------------------------------------------------------------------|
 | OP_CALLER      | 0xb9     | 1   | -                    | key false / id true    | Pushes the caller id/key and type to the stack.                                  |
-| OP_OPSBUDGET   | 0xba     | 1   | -                    | out                    | Pushes the ops budget into stack.                                                |
-| OP_OPSCOUNTER  | 0xbb     | 1   | -                    | out                    | Pushes the number of ops spent into stack.                                       |
-| OP_OPSPRICE    | 0xbc     | 1   | -                    | out                    | Pushes the ops price into stack.                                                 |
-| OP_TIMESTAMP   | 0xbd     | 1   | -                    | out                    | Pushes the call timestamp into stack.                                            |
+| OP_ROOTCALLER  | 0xba     | 1   | -                    | key                    | Pushes the caller account key to the stack.                                      |
+| OP_OPSINFO     | 0xbb     | 1   | -                    | budget counter         | Pushes the ops budget then the ops counter to the stack.                         |
+| OP_TIMESTAMP   | 0xbc     | 1   | -                    | out                    | Pushes the execution timestamp into stack.                                       |
 
 ## Call 
 

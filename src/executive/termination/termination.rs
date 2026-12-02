@@ -1,5 +1,6 @@
 use crate::executive::exec_ctx::exec_ctx::ExecCtx;
 use crate::executive::termination::error::termination_error::TerminationError;
+use crate::inscriptive::params_manager::params_holder::params_holder::ParamsHolder;
 use crate::inscriptive::privileges_manager::elements::account_hierarchy::account_hierarchy::AccountHierarchy;
 use crate::inscriptive::privileges_manager::elements::liveness_flag::liveness_flag::LivenessFlag;
 
@@ -12,12 +13,9 @@ impl ExecCtx {
         &mut self,
         current_execution_batch_height: u64,
         current_execution_timestamp: u64,
+        params_holder: &ParamsHolder,
     ) -> Result<(), TerminationError> {
-        // 1 Get params from the params manager.
-        let params_holder = {
-            let _params_manager = self._params_manager.lock().await;
-            _params_manager.get_params_holder()
-        };
+        // 1 `params_holder` is provided by the caller (fetched once per batch).
 
         // 2 Get certain related parameters from the params holder.
         let (

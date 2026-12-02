@@ -766,24 +766,6 @@ impl ParamsManager {
                             params_holder.opcode_ops.op_secppointmul = u64::from_le_bytes(bytes);
                         }
                     }
-                    0x6A => {
-                        if let Ok(bytes) = value.as_ref().try_into() {
-                            params_holder.opcode_ops.op_pushsecpgeneratorpoint =
-                                u64::from_le_bytes(bytes);
-                        }
-                    }
-                    0x6B => {
-                        if let Ok(bytes) = value.as_ref().try_into() {
-                            params_holder.opcode_ops.op_iszerosecpscalar =
-                                u64::from_le_bytes(bytes);
-                        }
-                    }
-                    0x6C => {
-                        if let Ok(bytes) = value.as_ref().try_into() {
-                            params_holder.opcode_ops.op_isinfinitesecppoint =
-                                u64::from_le_bytes(bytes);
-                        }
-                    }
                     0x6D => {
                         if let Ok(bytes) = value.as_ref().try_into() {
                             params_holder.opcode_ops.op_checkschnorrsig = u64::from_le_bytes(bytes);
@@ -819,12 +801,7 @@ impl ParamsManager {
                     }
                     0x73 => {
                         if let Ok(bytes) = value.as_ref().try_into() {
-                            params_holder.opcode_ops.op_opsbudget = u64::from_le_bytes(bytes);
-                        }
-                    }
-                    0x74 => {
-                        if let Ok(bytes) = value.as_ref().try_into() {
-                            params_holder.opcode_ops.op_opscounter = u64::from_le_bytes(bytes);
+                            params_holder.opcode_ops.op_opsinfo = u64::from_le_bytes(bytes);
                         }
                     }
                     0x75 => {
@@ -2366,30 +2343,6 @@ impl ParamsManager {
                     .to_vec(),
             )?;
             tree.insert(
-                OP_PUSHSECPGENERATORPOINT_SPECIAL_DB_KEY,
-                ephemeral_params_holder
-                    .opcode_ops
-                    .op_pushsecpgeneratorpoint
-                    .to_le_bytes()
-                    .to_vec(),
-            )?;
-            tree.insert(
-                OP_ISZEROSECPSCALAR_SPECIAL_DB_KEY,
-                ephemeral_params_holder
-                    .opcode_ops
-                    .op_iszerosecpscalar
-                    .to_le_bytes()
-                    .to_vec(),
-            )?;
-            tree.insert(
-                OP_ISINFINITESECPPOINT_SPECIAL_DB_KEY,
-                ephemeral_params_holder
-                    .opcode_ops
-                    .op_isinfinitesecppoint
-                    .to_le_bytes()
-                    .to_vec(),
-            )?;
-            tree.insert(
                 OP_CHECKSCHNORRSIG_SPECIAL_DB_KEY,
                 ephemeral_params_holder
                     .opcode_ops
@@ -2438,18 +2391,10 @@ impl ParamsManager {
                     .to_vec(),
             )?;
             tree.insert(
-                OP_OPSBUDGET_SPECIAL_DB_KEY,
+                OP_OPSINFO_SPECIAL_DB_KEY,
                 ephemeral_params_holder
                     .opcode_ops
-                    .op_opsbudget
-                    .to_le_bytes()
-                    .to_vec(),
-            )?;
-            tree.insert(
-                OP_OPSCOUNTER_SPECIAL_DB_KEY,
-                ephemeral_params_holder
-                    .opcode_ops
-                    .op_opscounter
+                    .op_opsinfo
                     .to_le_bytes()
                     .to_vec(),
             )?;

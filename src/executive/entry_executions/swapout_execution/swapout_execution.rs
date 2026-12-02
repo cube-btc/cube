@@ -6,6 +6,7 @@ use crate::executive::entry_executions::swapout_execution::error::swapout_execut
 use crate::executive::exec_ctx::exec_ctx::ExecCtx;
 use crate::inscriptive::coin_manager::coin_manager::COIN_MANAGER;
 use crate::inscriptive::coin_manager::errors::balance_update_errors::CMAccountBalanceDownError;
+use crate::inscriptive::params_manager::params_holder::params_holder::ParamsHolder;
 use crate::inscriptive::privileges_manager::elements::exemption::exemption::{
     Exemption, ExemptionSubsidyBreakdown,
 };
@@ -18,6 +19,7 @@ impl ExecCtx {
         &mut self,
         swapout: &Swapout,
         execution_timestamp: u64,
+        params_holder: &ParamsHolder,
     ) -> Result<EntryFees, SwapoutExecutionError> {
         // 1 Enforce swapout dust minimum.
         if swapout.amount < DUST_SWAPOUT_MIN {
@@ -52,11 +54,7 @@ impl ExecCtx {
             PinlessSelf::Unknown(_) => {}
         }
 
-        // 3 Params and nominal entry fee (pre-subsidy); account key for subsidy reads.
-        let params_holder = {
-            let _params_manager = self._params_manager.lock().await;
-            _params_manager.get_params_holder()
-        };
+        // 3 Nominal entry fee (pre-subsidy) from the caller-provided params; account key for subsidy reads.
         let base_fee = params_holder.swapout_entry_base_fee;
         let fees_pre_subsidy = base_fee;
         let account_key = swapout.root_account.account_key();

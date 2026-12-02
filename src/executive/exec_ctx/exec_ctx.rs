@@ -14,6 +14,7 @@ use crate::inscriptive::archival_manager::archival_manager::ARCHIVAL_MANAGER;
 use crate::inscriptive::coin_manager::coin_manager::COIN_MANAGER;
 use crate::inscriptive::flame_manager::flame_manager::FLAME_MANAGER;
 use crate::inscriptive::graveyard::graveyard::GRAVEYARD;
+use crate::inscriptive::params_manager::params_holder::params_holder::ParamsHolder;
 use crate::inscriptive::params_manager::params_manager::PARAMS_MANAGER;
 use crate::inscriptive::privileges_manager::privileges_manager::PRIVILEGES_MANAGER;
 use crate::inscriptive::registry::registry::REGISTRY;
@@ -110,6 +111,14 @@ impl ExecCtx {
 
         // 2 Return the guarded `ExecCtx`.
         Arc::new(Mutex::new(exec_ctx))
+    }
+
+    /// Returns a snapshot of the committed params holder.
+    ///
+    /// Fetch once per batch (or per standalone entry execution) and pass by reference.
+    pub(crate) async fn get_params_holder(&self) -> ParamsHolder {
+        let _params_manager = self._params_manager.lock().await;
+        _params_manager.get_params_holder()
     }
 
     /// Prepares the `ExecCtx` prior to each execution.
@@ -350,6 +359,10 @@ impl ExecCtx {
 
         // 2 Get params from the params manager: Placeholder for now.
         let (encode_account_rank_as_longval, encode_contract_rank_as_longval) = (false, false);
+
+        // 2.1 Get the params holder once for the whole batch.
+        // Passed by reference into every entry execution and the periodic termination.
+        let params_holder = self.get_params_holder().await;
 
         // 3 Check if the new batch height is valid.
         {
@@ -603,7 +616,10 @@ impl ExecCtx {
                 // 27.2.a The `Entry` is a `Liftup`.
                 Entry::Liftup(liftup) => {
                     // 27.2.a.1 Execute the `Liftup` `Entry`.
-                    match self.execute_liftup_internal(&liftup, batch_timestamp).await {
+                    match self
+                        .execute_liftup_internal(&liftup, batch_timestamp, &params_holder)
+                        .await
+                    {
                         // 27.2.a.1.a Success.
                         Ok(fees) => {
                             // 27.2.a.1.a.1 Add the liftup entry to the executed entries.
@@ -635,7 +651,7 @@ impl ExecCtx {
                 Entry::Move(move_entry) => {
                     // 27.2.b.1 Execute the `Move` `Entry`.
                     match self
-                        .execute_move_internal(&move_entry, batch_timestamp)
+                        .execute_move_internal(&move_entry, batch_timestamp, &params_holder)
                         .await
                     {
                         // 27.2.b.1.a Success.
@@ -667,7 +683,7 @@ impl ExecCtx {
                 }
                 Entry::Swapout(swapout) => {
                     match self
-                        .execute_swapout_internal(&swapout, batch_timestamp)
+                        .execute_swapout_internal(&swapout, batch_timestamp, &params_holder)
                         .await
                     {
                         Ok(fees) => {
@@ -688,7 +704,10 @@ impl ExecCtx {
                     }
                 }
                 Entry::Deploy(deploy) => {
-                    match self.execute_deploy_internal(&deploy, batch_timestamp).await {
+                    match self
+                        .execute_deploy_internal(&deploy, batch_timestamp, &params_holder)
+                        .await
+                    {
                         Ok(fees) => {
                             executed_entries.push(Entry::new_deploy(deploy.clone()));
                             executed_entry_fees.push(fees);
@@ -705,7 +724,10 @@ impl ExecCtx {
                     }
                 }
                 Entry::Config(config) => {
-                    match self.execute_config_internal(&config, batch_timestamp).await {
+                    match self
+                        .execute_config_internal(&config, batch_timestamp, &params_holder)
+                        .await
+                    {
                         Ok(fees) => {
                             executed_entries.push(Entry::new_config(config.clone()));
                             executed_entry_fees.push(fees);
@@ -752,7 +774,7 @@ impl ExecCtx {
         // 31 Run periodic account/contract termination (tax, mark, destroy).
         // Mutations land in manager deltas and are persisted by apply_changes below.
         {
-            self.periodic_termination(new_batch_height, batch_timestamp)
+            self.periodic_termination(new_batch_height, batch_timestamp, &params_holder)
                 .await
                 .map_err(BatchExecutionError::PeriodicTerminationError)?;
         }
@@ -776,8 +798,9 @@ impl ExecCtx {
         execution_timestamp: u64,
     ) -> Result<Entry, LiftupExecutionError> {
         // 1 Execute the liftup.
+        let params_holder = self.get_params_holder().await;
         match self
-            .execute_liftup_internal(liftup, execution_timestamp)
+            .execute_liftup_internal(liftup, execution_timestamp, &params_holder)
             .await
         {
             // 1.a Success.
@@ -799,8 +822,9 @@ impl ExecCtx {
         move_entry: &Move,
         execution_timestamp: u64,
     ) -> Result<Entry, MoveExecutionError> {
+        let params_holder = self.get_params_holder().await;
         match self
-            .execute_move_internal(move_entry, execution_timestamp)
+            .execute_move_internal(move_entry, execution_timestamp, &params_holder)
             .await
         {
             // 1.a Success.
@@ -821,8 +845,9 @@ impl ExecCtx {
         swapout: &Swapout,
         execution_timestamp: u64,
     ) -> Result<Entry, SwapoutExecutionError> {
+        let params_holder = self.get_params_holder().await;
         match self
-            .execute_swapout_internal(swapout, execution_timestamp)
+            .execute_swapout_internal(swapout, execution_timestamp, &params_holder)
             .await
         {
             Ok(_) => Ok(Entry::new_swapout(swapout.clone())),
@@ -835,8 +860,9 @@ impl ExecCtx {
         config: &Config,
         execution_timestamp: u64,
     ) -> Result<Entry, ConfigExecutionError> {
+        let params_holder = self.get_params_holder().await;
         match self
-            .execute_config_internal(config, execution_timestamp)
+            .execute_config_internal(config, execution_timestamp, &params_holder)
             .await
         {
             Ok(_) => Ok(Entry::new_config(config.clone())),
@@ -849,8 +875,9 @@ impl ExecCtx {
         deploy: &Deploy,
         execution_timestamp: u64,
     ) -> Result<Entry, DeployExecutionError> {
+        let params_holder = self.get_params_holder().await;
         match self
-            .execute_deploy_internal(deploy, execution_timestamp)
+            .execute_deploy_internal(deploy, execution_timestamp, &params_holder)
             .await
         {
             Ok(_) => Ok(Entry::new_deploy(deploy.clone())),

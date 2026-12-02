@@ -6,6 +6,7 @@ use crate::executive::exec_ctx::exec_ctx::ExecCtx;
 use crate::executive::executable::compiler::compiler::ProgramCompiler;
 use crate::inscriptive::coin_manager::coin_manager::COIN_MANAGER;
 use crate::inscriptive::coin_manager::errors::balance_update_errors::CMAccountBalanceDownError;
+use crate::inscriptive::params_manager::params_holder::params_holder::ParamsHolder;
 use crate::inscriptive::privileges_manager::bodies::contract_body::contract_body::PrivilegesManagerContractBody;
 use crate::inscriptive::privileges_manager::elements::exemption::exemption::Exemption;
 use crate::inscriptive::privileges_manager::elements::exemption::exemption::ExemptionSubsidyBreakdown;
@@ -21,13 +22,10 @@ impl ExecCtx {
         &mut self,
         deploy: &Deploy,
         execution_timestamp: u64,
+        params_holder: &ParamsHolder,
     ) -> Result<EntryFees, DeployExecutionError> {
         let account_key = deploy.root_account.account_key();
 
-        let params_holder = {
-            let _params_manager = self._params_manager.lock().await;
-            _params_manager.get_params_holder()
-        };
         let base_fee = params_holder.deploy_entry_base_fee;
         deploy
             .program
@@ -38,11 +36,11 @@ impl ExecCtx {
             .compile()
             .map_err(|_| DeployExecutionError::ProgramCompileError)?
             .len() as u64;
-        let program_byte_fee = program_bytes_len
+        let program_bytes_fee = program_bytes_len
             .checked_mul(params_holder.deploy_entry_per_program_byte_fee)
             .ok_or(DeployExecutionError::DeployProgramByteFeeOverflow)?;
         let fees_pre_subsidy = base_fee
-            .checked_add(program_byte_fee)
+            .checked_add(program_bytes_fee)
             .ok_or(DeployExecutionError::DeployTotalPreSubsidyOverflow)?;
 
         // Root liveness + txfee exemptions (single PM lock; exemptions reused by subsidy).
@@ -182,11 +180,9 @@ impl ExecCtx {
 
         Ok(EntryFees::Deploy {
             base_fee,
+            program_bytes_fee,
             total_pre_subsidy: fees_pre_subsidy,
             subsidy_breakdown,
-            initial_balance: deploy.initial_balance as u64,
-            program_bytes_len,
-            contract_id,
         })
     }
 

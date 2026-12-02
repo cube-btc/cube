@@ -6,6 +6,7 @@ use crate::executive::entry_executions::liftup_execution::error::liftup_executio
 use crate::executive::exec_ctx::exec_ctx::ExecCtx;
 use crate::inscriptive::coin_manager::coin_manager::COIN_MANAGER;
 use crate::inscriptive::coin_manager::errors::balance_update_errors::CMAccountBalanceUpError;
+use crate::inscriptive::params_manager::params_holder::params_holder::ParamsHolder;
 use crate::inscriptive::privileges_manager::elements::exemption::exemption::{
     Exemption, ExemptionSubsidyBreakdown,
 };
@@ -18,21 +19,18 @@ impl ExecCtx {
         &mut self,
         liftup: &Liftup,
         execution_timestamp: u64,
+        params_holder: &ParamsHolder,
     ) -> Result<EntryFees, LiftupExecutionError> {
         // 1 Get the liftup sum value in satoshis.
         let liftup_sum_value_in_satoshis = liftup.liftup_sum_value_in_satoshis();
 
-        // 2 Get params holder from the params manager.
-        let params_holder = {
-            let _params_manager = self._params_manager.lock().await;
-            _params_manager.get_params_holder()
-        };
+        // 2 `params_holder` is provided by the caller (fetched once per batch).
 
         // 3 Calculate nominal fees (pre-subsidy).
         let base_fee = params_holder.liftup_entry_base_fee;
         let number_of_lifts = liftup.lift_tx_inputs.len() as u64;
-        let per_lift_fee = number_of_lifts * params_holder.liftup_entry_per_lift_base_fee;
-        let fees_pre_subsidy: u64 = base_fee + per_lift_fee;
+        let per_lifts_sum_fee = number_of_lifts * params_holder.liftup_entry_per_lift_base_fee;
+        let fees_pre_subsidy: u64 = base_fee + per_lifts_sum_fee;
 
         // 4 Get the `RootAccount`.
         let root_account = &liftup.root_account;
@@ -127,7 +125,7 @@ impl ExecCtx {
                         &self.coin_manager,
                         &self.flame_manager,
                         &self.privileges_manager,
-                        &params_holder,
+                        params_holder,
                         &self.graveyard,
                         liftup_value_after_fees_in_satoshis,
                     )
@@ -217,7 +215,7 @@ impl ExecCtx {
         // 8 Return Ok.
         Ok(EntryFees::Liftup {
             base_fee,
-            per_lift_fee,
+            per_lifts_sum_fee,
             total_pre_subsidy: fees_pre_subsidy,
             subsidy_breakdown,
         })

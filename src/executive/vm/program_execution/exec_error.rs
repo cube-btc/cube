@@ -1,4 +1,7 @@
 use crate::executive::stack::{stack_error::StackError, stack_item::StackItem};
+use crate::inscriptive::coin_manager::errors::balance_update_errors::{
+    CMAccountBalanceDownError, CMContractBalanceDownError, CMContractBalanceUpError,
+};
 use std::fmt;
 
 /// A section of executable block in the `Contract`.
@@ -32,6 +35,12 @@ pub enum ExecutionError {
     PayableAllocationCallerIsNotAnAccountError,
     /// Payable with internal call error.
     PayableWithInternalCallError,
+    /// Failed to debit payable allocation from an account caller.
+    PayableAllocationAccountBalanceDownError(CMAccountBalanceDownError),
+    /// Failed to debit payable allocation from a contract caller.
+    PayableAllocationContractBalanceDownError(CMContractBalanceDownError),
+    /// Failed to credit payable allocation to the called contract.
+    PayableAllocationContractBalanceUpError(CMContractBalanceUpError),
     /// Invalid stack ending error.
     InvalidStackEndingError,
     /// Base ops price mismatch error.
@@ -84,6 +93,27 @@ impl fmt::Display for ExecutionError {
             }
             ExecutionError::PayableWithInternalCallError => {
                 write!(f, "Payable with internal call")
+            }
+            ExecutionError::PayableAllocationAccountBalanceDownError(error) => {
+                write!(
+                    f,
+                    "Payable allocation account balance down error: {:?}",
+                    error
+                )
+            }
+            ExecutionError::PayableAllocationContractBalanceDownError(error) => {
+                write!(
+                    f,
+                    "Payable allocation contract balance down error: {:?}",
+                    error
+                )
+            }
+            ExecutionError::PayableAllocationContractBalanceUpError(error) => {
+                write!(
+                    f,
+                    "Payable allocation contract balance up error: {:?}",
+                    error
+                )
             }
             ExecutionError::InvalidStackEndingError => {
                 write!(f, "Invalid stack ending")

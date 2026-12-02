@@ -23,8 +23,8 @@ use crate::{
                 },
                 call::{op_call::OP_CALL, op_callext::OP_CALLEXT},
                 callinfo::{
-                    op_caller::OP_CALLER, op_opsbudget::OP_OPSBUDGET, op_opscounter::OP_OPSCOUNTER,
-                    op_opsprice::OP_OPSPRICE, op_timestamp::OP_TIMESTAMP,
+                    op_caller::OP_CALLER, op_opsinfo::OP_OPSINFO, op_opsprice::OP_OPSPRICE,
+                    op_timestamp::OP_TIMESTAMP,
                 },
                 coin::{
                     op_ext_balance::OP_EXT_BALANCE, op_self_balance::OP_SELF_BALANCE,
@@ -48,9 +48,6 @@ use crate::{
                     op_true::OP_TRUE,
                 },
                 secp::{
-                    op_isinfinitesecppoint::OP_ISINFINITESECPPOINT,
-                    op_iszerosecpscalar::OP_ISZEROSECPSCALAR,
-                    op_pushsecpgeneratorpoint::OP_PUSHSECPGENERATORPOINT,
                     op_secppointadd::OP_SECPPOINTADD, op_secppointmul::OP_SECPPOINTMUL,
                     op_secpscalaradd::OP_SECPSCALARADD, op_secpscalarmul::OP_SECPSCALARMUL,
                 },
@@ -211,6 +208,29 @@ pub async fn execute(
         }
         None => 0,
     };
+
+    // Payment accountings.
+    if payable_allocation_value > 0 {
+        let amount = payable_allocation_value as u64;
+        let mut _coin_manager = coin_manager.lock().await;
+
+        match caller {
+            Caller::Account(account_key) => {
+                _coin_manager
+                    .account_balance_down(account_key, amount)
+                    .map_err(ExecutionError::PayableAllocationAccountBalanceDownError)?;
+            }
+            Caller::Contract(caller_contract_id) => {
+                _coin_manager
+                    .contract_balance_down(caller_contract_id, amount)
+                    .map_err(ExecutionError::PayableAllocationContractBalanceDownError)?;
+            }
+        }
+
+        _coin_manager
+            .contract_balance_up(contract_id, amount)
+            .map_err(ExecutionError::PayableAllocationContractBalanceUpError)?;
+    }
 
     // Create a new stack holder.
     let mut stack_holder = match StackHolder::new_with_items(
@@ -655,18 +675,6 @@ pub async fn execute(
                 OP_SECPPOINTMUL::execute(&mut stack_holder)
                     .map_err(ExecutionError::OpcodeExecutionError)?;
             }
-            Opcode::OP_PUSHSECPGENERATORPOINT(OP_PUSHSECPGENERATORPOINT) => {
-                OP_PUSHSECPGENERATORPOINT::execute(&mut stack_holder)
-                    .map_err(ExecutionError::OpcodeExecutionError)?;
-            }
-            Opcode::OP_ISZEROSECPSCALAR(OP_ISZEROSECPSCALAR) => {
-                OP_ISZEROSECPSCALAR::execute(&mut stack_holder)
-                    .map_err(ExecutionError::OpcodeExecutionError)?;
-            }
-            Opcode::OP_ISINFINITESECPPOINT(OP_ISINFINITESECPPOINT) => {
-                OP_ISINFINITESECPPOINT::execute(&mut stack_holder)
-                    .map_err(ExecutionError::OpcodeExecutionError)?;
-            }
             // Digital signature opcodes.
             Opcode::OP_CHECKSCHNORRSIG(OP_CHECKSCHNORRSIG) => {
                 OP_CHECKSCHNORRSIG::execute(&mut stack_holder)
@@ -690,12 +698,8 @@ pub async fn execute(
                 OP_CALLER::execute(&mut stack_holder)
                     .map_err(ExecutionError::OpcodeExecutionError)?;
             }
-            Opcode::OP_OPSBUDGET(OP_OPSBUDGET) => {
-                OP_OPSBUDGET::execute(&mut stack_holder)
-                    .map_err(ExecutionError::OpcodeExecutionError)?;
-            }
-            Opcode::OP_OPSCOUNTER(OP_OPSCOUNTER) => {
-                OP_OPSCOUNTER::execute(&mut stack_holder)
+            Opcode::OP_OPSINFO(OP_OPSINFO) => {
+                OP_OPSINFO::execute(&mut stack_holder)
                     .map_err(ExecutionError::OpcodeExecutionError)?;
             }
             Opcode::OP_OPSPRICE(OP_OPSPRICE) => {

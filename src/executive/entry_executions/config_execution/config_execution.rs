@@ -5,6 +5,7 @@ use crate::executive::entry_executions::config_execution::error::config_executio
 use crate::executive::exec_ctx::exec_ctx::ExecCtx;
 use crate::inscriptive::coin_manager::coin_manager::COIN_MANAGER;
 use crate::inscriptive::coin_manager::errors::balance_update_errors::CMAccountBalanceDownError;
+use crate::inscriptive::params_manager::params_holder::params_holder::ParamsHolder;
 use crate::inscriptive::privileges_manager::elements::exemption::exemption::{
     Exemption, ExemptionSubsidyBreakdown,
 };
@@ -17,12 +18,9 @@ impl ExecCtx {
         &mut self,
         config: &Config,
         execution_timestamp: u64,
+        params_holder: &ParamsHolder,
     ) -> Result<EntryFees, ConfigExecutionError> {
         let account_key = config.root_account.account_key();
-        let params_holder = {
-            let _params_manager = self._params_manager.lock().await;
-            _params_manager.get_params_holder()
-        };
         let base_fee = params_holder.config_entry_base_fee;
         let per_config_byte_fee = params_holder.config_entry_per_config_byte_fee;
         let config_bytes_len = config
@@ -169,11 +167,9 @@ impl ExecCtx {
 
         Ok(EntryFees::Config {
             base_fee,
+            config_byte_fee,
             total_pre_subsidy: fees_pre_subsidy,
             subsidy_breakdown,
-            secondary_aggregation_key_updated: config.secondary_aggregation_key.is_some(),
-            projector_config_updated: config.projector_config.is_some(),
-            flame_config_updated: config.flame_config.is_some(),
         })
     }
 

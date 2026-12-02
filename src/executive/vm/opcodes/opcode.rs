@@ -17,8 +17,8 @@ use super::opcodes::{
     },
     call::{op_call::OP_CALL, op_callext::OP_CALLEXT},
     callinfo::{
-        op_caller::OP_CALLER, op_opsbudget::OP_OPSBUDGET, op_opscounter::OP_OPSCOUNTER,
-        op_opsprice::OP_OPSPRICE, op_timestamp::OP_TIMESTAMP,
+        op_caller::OP_CALLER, op_opsinfo::OP_OPSINFO, op_opsprice::OP_OPSPRICE,
+        op_timestamp::OP_TIMESTAMP,
     },
     digest::{
         op_blake2bvar::OP_BLAKE2BVAR, op_blake2svar::OP_BLAKE2SVAR, op_hash160::OP_HASH160,
@@ -41,10 +41,8 @@ use super::opcodes::{
         op_8::OP_8, op_9::OP_9, op_false::OP_FALSE, op_pushdata::OP_PUSHDATA, op_true::OP_TRUE,
     },
     secp::{
-        op_isinfinitesecppoint::OP_ISINFINITESECPPOINT, op_iszerosecpscalar::OP_ISZEROSECPSCALAR,
-        op_pushsecpgeneratorpoint::OP_PUSHSECPGENERATORPOINT, op_secppointadd::OP_SECPPOINTADD,
-        op_secppointmul::OP_SECPPOINTMUL, op_secpscalaradd::OP_SECPSCALARADD,
-        op_secpscalarmul::OP_SECPSCALARMUL,
+        op_secppointadd::OP_SECPPOINTADD, op_secppointmul::OP_SECPPOINTMUL,
+        op_secpscalaradd::OP_SECPSCALARADD, op_secpscalarmul::OP_SECPSCALARMUL,
     },
     signature::{
         op_checkblssig::OP_CHECKBLSSIG, op_checkblssigagg::OP_CHECKBLSSIGAGG,
@@ -186,9 +184,6 @@ pub enum Opcode {
     OP_SECPSCALARMUL(OP_SECPSCALARMUL),
     OP_SECPPOINTADD(OP_SECPPOINTADD),
     OP_SECPPOINTMUL(OP_SECPPOINTMUL),
-    OP_PUSHSECPGENERATORPOINT(OP_PUSHSECPGENERATORPOINT),
-    OP_ISZEROSECPSCALAR(OP_ISZEROSECPSCALAR),
-    OP_ISINFINITESECPPOINT(OP_ISINFINITESECPPOINT),
     // Digital signatures
     OP_CHECKSCHNORRSIG(OP_CHECKSCHNORRSIG),
     OP_CHECKSCHNORRSIGBIP340(OP_CHECKSCHNORRSIGBIP340),
@@ -196,8 +191,7 @@ pub enum Opcode {
     OP_CHECKBLSSIGAGG(OP_CHECKBLSSIGAGG),
     // Call info
     OP_CALLER(OP_CALLER),
-    OP_OPSBUDGET(OP_OPSBUDGET),
-    OP_OPSCOUNTER(OP_OPSCOUNTER),
+    OP_OPSINFO(OP_OPSINFO),
     OP_OPSPRICE(OP_OPSPRICE),
     OP_TIMESTAMP(OP_TIMESTAMP),
     // Call
@@ -345,9 +339,6 @@ impl Display for Opcode {
             Opcode::OP_SECPSCALARMUL(_) => write!(f, "OP_SECPSCALARMUL"),
             Opcode::OP_SECPPOINTADD(_) => write!(f, "OP_SECPPOINTADD"),
             Opcode::OP_SECPPOINTMUL(_) => write!(f, "OP_SECPPOINTMUL"),
-            Opcode::OP_PUSHSECPGENERATORPOINT(_) => write!(f, "OP_PUSHSECPGENERATORPOINT"),
-            Opcode::OP_ISZEROSECPSCALAR(_) => write!(f, "OP_ISZEROSECPSCALAR"),
-            Opcode::OP_ISINFINITESECPPOINT(_) => write!(f, "OP_ISINFINITESECPPOINT"),
             // Digital signatures
             Opcode::OP_CHECKSCHNORRSIG(_) => write!(f, "OP_CHECKSCHNORRSIG"),
             Opcode::OP_CHECKSCHNORRSIGBIP340(_) => write!(f, "OP_CHECKSCHNORRSIGBIP340"),
@@ -355,8 +346,7 @@ impl Display for Opcode {
             Opcode::OP_CHECKBLSSIGAGG(_) => write!(f, "OP_CHECKBLSSIGAGG"),
             // Call info
             Opcode::OP_CALLER(_) => write!(f, "OP_CALLER"),
-            Opcode::OP_OPSBUDGET(_) => write!(f, "OP_OPSBUDGET"),
-            Opcode::OP_OPSCOUNTER(_) => write!(f, "OP_OPSCOUNTER"),
+            Opcode::OP_OPSINFO(_) => write!(f, "OP_OPSINFO"),
             Opcode::OP_OPSPRICE(_) => write!(f, "OP_OPSPRICE"),
             Opcode::OP_TIMESTAMP(_) => write!(f, "OP_TIMESTAMP"),
             // Call

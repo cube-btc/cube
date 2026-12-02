@@ -8,6 +8,7 @@ use crate::inscriptive::coin_manager::coin_manager::COIN_MANAGER;
 use crate::inscriptive::coin_manager::errors::balance_update_errors::{
     CMAccountBalanceDownError, CMAccountBalanceUpError,
 };
+use crate::inscriptive::params_manager::params_holder::params_holder::ParamsHolder;
 use crate::inscriptive::privileges_manager::elements::exemption::exemption::{
     Exemption, ExemptionSubsidyBreakdown,
 };
@@ -20,15 +21,12 @@ impl ExecCtx {
         &mut self,
         move_entry: &Move,
         execution_timestamp: u64,
+        params_holder: &ParamsHolder,
     ) -> Result<EntryFees, MoveExecutionError> {
         // 1 Get move amount in satoshis.
         let move_amount_in_satoshis = move_entry.amount as u64;
 
-        // 2 Get params holder from the params manager.
-        let params_holder = {
-            let _params_manager = self._params_manager.lock().await;
-            _params_manager.get_params_holder()
-        };
+        // 2 `params_holder` is provided by the caller (fetched once per batch).
 
         // 3 Calculate nominal fees (pre-subsidy).
         let base_fee = params_holder.move_entry_base_fee;
@@ -164,7 +162,7 @@ impl ExecCtx {
                         &self.coin_manager,
                         &self.flame_manager,
                         &self.privileges_manager,
-                        &params_holder,
+                        params_holder,
                         &self.graveyard,
                         move_amount_in_satoshis,
                     )

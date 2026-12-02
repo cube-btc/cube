@@ -38,8 +38,7 @@ use crate::executive::opcode::opcodes::bitwise::op_xor::OP_XOR;
 use crate::executive::opcode::opcodes::call::op_call::OP_CALL;
 use crate::executive::opcode::opcodes::call::op_callext::OP_CALLEXT;
 use crate::executive::opcode::opcodes::callinfo::op_caller::OP_CALLER;
-use crate::executive::opcode::opcodes::callinfo::op_opsbudget::OP_OPSBUDGET;
-use crate::executive::opcode::opcodes::callinfo::op_opscounter::OP_OPSCOUNTER;
+use crate::executive::opcode::opcodes::callinfo::op_opsinfo::OP_OPSINFO;
 use crate::executive::opcode::opcodes::callinfo::op_opsprice::OP_OPSPRICE;
 use crate::executive::opcode::opcodes::callinfo::op_timestamp::OP_TIMESTAMP;
 use crate::executive::opcode::opcodes::coin::op_ext_balance::OP_EXT_BALANCE;
@@ -88,9 +87,6 @@ use crate::executive::opcode::opcodes::push::op_9::OP_9;
 use crate::executive::opcode::opcodes::push::op_false::OP_FALSE;
 use crate::executive::opcode::opcodes::push::op_pushdata::OP_PUSHDATA;
 use crate::executive::opcode::opcodes::push::op_true::OP_TRUE;
-use crate::executive::opcode::opcodes::secp::op_isinfinitesecppoint::OP_ISINFINITESECPPOINT;
-use crate::executive::opcode::opcodes::secp::op_iszerosecpscalar::OP_ISZEROSECPSCALAR;
-use crate::executive::opcode::opcodes::secp::op_pushsecpgeneratorpoint::OP_PUSHSECPGENERATORPOINT;
 use crate::executive::opcode::opcodes::secp::op_secppointadd::OP_SECPPOINTADD;
 use crate::executive::opcode::opcodes::secp::op_secppointmul::OP_SECPPOINTMUL;
 use crate::executive::opcode::opcodes::secp::op_secpscalaradd::OP_SECPSCALARADD;
@@ -265,9 +261,6 @@ impl OpcodeCompiler for Opcode {
             Opcode::OP_SECPSCALARMUL(_) => Ok(OP_SECPSCALARMUL::bytecode()),
             Opcode::OP_SECPPOINTADD(_) => Ok(OP_SECPPOINTADD::bytecode()),
             Opcode::OP_SECPPOINTMUL(_) => Ok(OP_SECPPOINTMUL::bytecode()),
-            Opcode::OP_PUSHSECPGENERATORPOINT(_) => Ok(OP_PUSHSECPGENERATORPOINT::bytecode()),
-            Opcode::OP_ISZEROSECPSCALAR(_) => Ok(OP_ISZEROSECPSCALAR::bytecode()),
-            Opcode::OP_ISINFINITESECPPOINT(_) => Ok(OP_ISINFINITESECPPOINT::bytecode()),
 
             // Digital signatures
             Opcode::OP_CHECKSCHNORRSIG(_) => Ok(OP_CHECKSCHNORRSIG::bytecode()),
@@ -277,8 +270,7 @@ impl OpcodeCompiler for Opcode {
 
             // Call info
             Opcode::OP_CALLER(_) => Ok(OP_CALLER::bytecode()),
-            Opcode::OP_OPSBUDGET(_) => Ok(OP_OPSBUDGET::bytecode()),
-            Opcode::OP_OPSCOUNTER(_) => Ok(OP_OPSCOUNTER::bytecode()),
+            Opcode::OP_OPSINFO(_) => Ok(OP_OPSINFO::bytecode()),
             Opcode::OP_OPSPRICE(_) => Ok(OP_OPSPRICE::bytecode()),
             Opcode::OP_TIMESTAMP(_) => Ok(OP_TIMESTAMP::bytecode()),
 
@@ -527,9 +519,6 @@ impl OpcodeCompiler for Opcode {
             0xaf => Ok(Opcode::OP_SECPSCALARMUL(OP_SECPSCALARMUL)),
             0xb0 => Ok(Opcode::OP_SECPPOINTADD(OP_SECPPOINTADD)),
             0xb1 => Ok(Opcode::OP_SECPPOINTMUL(OP_SECPPOINTMUL)),
-            0xb2 => Ok(Opcode::OP_PUSHSECPGENERATORPOINT(OP_PUSHSECPGENERATORPOINT)),
-            0xb3 => Ok(Opcode::OP_ISZEROSECPSCALAR(OP_ISZEROSECPSCALAR)),
-            0xb4 => Ok(Opcode::OP_ISINFINITESECPPOINT(OP_ISINFINITESECPPOINT)),
 
             // Digital signatures
             0xb5 => Ok(Opcode::OP_CHECKSCHNORRSIG(OP_CHECKSCHNORRSIG)),
@@ -539,8 +528,7 @@ impl OpcodeCompiler for Opcode {
 
             // Call info
             0xb9 => Ok(Opcode::OP_CALLER(OP_CALLER)),
-            0xba => Ok(Opcode::OP_OPSBUDGET(OP_OPSBUDGET)),
-            0xbb => Ok(Opcode::OP_OPSCOUNTER(OP_OPSCOUNTER)),
+            0xbb => Ok(Opcode::OP_OPSINFO(OP_OPSINFO)),
             0xbc => Ok(Opcode::OP_OPSPRICE(OP_OPSPRICE)),
             0xbd => Ok(Opcode::OP_TIMESTAMP(OP_TIMESTAMP)),
 
