@@ -1,4 +1,6 @@
 use super::opcode_ops_params::OpcodeOpsParams;
+use crate::inscriptive::baked::genesis_contracts::governance_contract::governance_contract::GENESIS_GOVERNANCE_CONTRACT_ID;
+use crate::inscriptive::baked::genesis_contracts::lp_contract::lp_contract::GENESIS_LP_CONTRACT_ID;
 
 /// The period of time after which a Registered and Configured Pleb account is considered inactive and whose termination process will be initiated from that point.
 /// Initially set to 2 years. Subject to change via The Governance Contract.
@@ -157,6 +159,10 @@ pub struct ParamsHolder {
     // Termination check period parameters.
     pub account_termination_check_period: u64,
     pub contract_termination_check_period: u64,
+    // Well-known contract ids.
+    // Initially set to their genesis values (see `inscriptive/baked`). Subject to change via The Governance Contract.
+    pub governance_contract_id: [u8; 32],
+    pub lp_contract_id: [u8; 32],
     // Opcode ops parameters.
     pub opcode_ops: OpcodeOpsParams,
 }
@@ -205,6 +211,9 @@ impl ParamsHolder {
             // Termination check period parameters.
             account_termination_check_period: ACCOUNT_TERMINATION_CHECK_PERIOD_DEFAULT,
             contract_termination_check_period: CONTRACT_TERMINATION_CHECK_PERIOD_DEFAULT,
+            // Well-known contract ids (genesis values).
+            governance_contract_id: GENESIS_GOVERNANCE_CONTRACT_ID,
+            lp_contract_id: GENESIS_LP_CONTRACT_ID,
             // Opcode ops parameters.
             opcode_ops: OpcodeOpsParams::origin(),
         }

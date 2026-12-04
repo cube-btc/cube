@@ -1,5 +1,6 @@
 use crate::executive::stack::{stack_error::StackError, stack_holder::StackHolder};
 use crate::inscriptive::params_manager::params_holder::opcode_ops_params::OpcodeOpsParams;
+use crate::inscriptive::privileges_manager::privileges_manager::PRIVILEGES_MANAGER;
 use serde::{Deserialize, Serialize};
 
 /// The `OP_GOV_CONTRACT` opcode.
@@ -8,7 +9,10 @@ use serde::{Deserialize, Serialize};
 pub struct OP_GOV_CONTRACT;
 
 impl OP_GOV_CONTRACT {
-    pub fn execute(stack_holder: &mut StackHolder) -> Result<(), StackError> {
+    pub fn execute(
+        stack_holder: &mut StackHolder,
+        _privileges_manager: &PRIVILEGES_MANAGER,
+    ) -> Result<(), StackError> {
         // If this is not the active execution, return immediately.
         if !stack_holder.active_execution() {
             return Ok(());

@@ -87,7 +87,11 @@ use crate::{
     },
     inscriptive::{
         coin_manager::coin_manager::COIN_MANAGER,
-        params_manager::params_holder::params_holder::ParamsHolder, registry::registry::REGISTRY,
+        params_manager::{
+            params_holder::params_holder::ParamsHolder, params_manager::PARAMS_MANAGER,
+        },
+        privileges_manager::privileges_manager::PRIVILEGES_MANAGER,
+        registry::registry::REGISTRY,
         state_manager::state_manager::STATE_MANAGER,
     },
 };
@@ -131,6 +135,10 @@ pub async fn execute(
     coin_manager: &COIN_MANAGER,
     // The registry.
     registry: &REGISTRY,
+    // Params manager.
+    params_manager: &PARAMS_MANAGER,
+    // Privileges manager.
+    privileges_manager: &PRIVILEGES_MANAGER,
 ) -> Result<(Vec<StackItem>, InternalOpsCounter, ExternalOpsCounter), ExecutionError> {
     // Get the executable by contract id.
     let executable = {
@@ -738,6 +746,8 @@ pub async fn execute(
                     state_manager,
                     coin_manager,
                     registry,
+                    params_manager,
+                    privileges_manager,
                 ))
                 .await;
             }
@@ -777,6 +787,8 @@ pub async fn execute(
                     state_manager,
                     coin_manager,
                     registry,
+                    params_manager,
+                    privileges_manager,
                 ))
                 .await;
             }
@@ -883,19 +895,19 @@ pub async fn execute(
 
             // Governance opcodes.
             Opcode::OP_UPDATE_PARAM(OP_UPDATE_PARAM) => {
-                OP_UPDATE_PARAM::execute(&mut stack_holder)
+                OP_UPDATE_PARAM::execute(&mut stack_holder, params_manager)
                     .map_err(|error| ExecutionError::OpcodeExecutionError(error))?;
             }
             Opcode::OP_GOV_ACCOUNT(OP_GOV_ACCOUNT) => {
-                OP_GOV_ACCOUNT::execute(&mut stack_holder)
+                OP_GOV_ACCOUNT::execute(&mut stack_holder, privileges_manager)
                     .map_err(|error| ExecutionError::OpcodeExecutionError(error))?;
             }
             Opcode::OP_GOV_CONTRACT(OP_GOV_CONTRACT) => {
-                OP_GOV_CONTRACT::execute(&mut stack_holder)
+                OP_GOV_CONTRACT::execute(&mut stack_holder, privileges_manager)
                     .map_err(|error| ExecutionError::OpcodeExecutionError(error))?;
             }
             Opcode::OP_RECONSTITUTE(OP_RECONSTITUTE) => {
-                OP_RECONSTITUTE::execute(&mut stack_holder)
+                OP_RECONSTITUTE::execute(&mut stack_holder, params_manager)
                     .map_err(|error| ExecutionError::OpcodeExecutionError(error))?;
             }
         }

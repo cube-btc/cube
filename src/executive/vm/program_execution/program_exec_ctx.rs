@@ -6,7 +6,8 @@ use crate::{
     },
     inscriptive::{
         coin_manager::coin_manager::COIN_MANAGER, params_manager::params_manager::PARAMS_MANAGER,
-        registry::registry::REGISTRY, state_manager::state_manager::STATE_MANAGER,
+        privileges_manager::privileges_manager::PRIVILEGES_MANAGER, registry::registry::REGISTRY,
+        state_manager::state_manager::STATE_MANAGER,
     },
 };
 use std::sync::Arc;
@@ -19,14 +20,16 @@ type FeesSpent = u32;
 
 /// The context of a program execution.
 pub struct ProgramExecCtx {
-    // The state holder.
-    state_manager: STATE_MANAGER,
-    // The coin holder.
-    coin_manager: COIN_MANAGER,
-    // The programs repo.
+    // The registry.
     registry: REGISTRY,
+    // The coin manager.
+    coin_manager: COIN_MANAGER,
+    // The state manager.
+    state_manager: STATE_MANAGER,
+    // The privileges manager.
+    privileges_manager: PRIVILEGES_MANAGER,
     // The params manager.
-    _params_manager: PARAMS_MANAGER,
+    params_manager: PARAMS_MANAGER,
     // External ops counter.
     external_ops_counter: u32,
     // The base ops price.
@@ -43,6 +46,7 @@ impl ProgramExecCtx {
         state_manager: &STATE_MANAGER,
         coin_manager: &COIN_MANAGER,
         params_manager: &PARAMS_MANAGER,
+        privileges_manager: &PRIVILEGES_MANAGER,
         registry: &REGISTRY,
         base_ops_price: u32,
         timestamp: u64,
@@ -50,7 +54,8 @@ impl ProgramExecCtx {
         Self {
             state_manager: Arc::clone(state_manager),
             coin_manager: Arc::clone(coin_manager),
-            _params_manager: Arc::clone(params_manager),
+            params_manager: Arc::clone(params_manager),
+            privileges_manager: Arc::clone(privileges_manager),
             registry: Arc::clone(registry),
             external_ops_counter: 0,
             base_ops_price,
@@ -117,11 +122,27 @@ impl ProgramExecCtx {
             _coin_manager.pre_execution();
         }
 
+        let privileges_manager = &self.privileges_manager;
+
+        // Pre-execution privileges holder backup.
+        {
+            let mut _privileges_manager = privileges_manager.lock().await;
+            _privileges_manager.pre_execution();
+        }
+
+        let params_manager = &self.params_manager;
+
+        // Pre-execution params holder backup.
+        {
+            let mut _params_manager = params_manager.lock().await;
+            _params_manager.pre_execution();
+        }
+
         // Programs repo.
         let registry = &self.registry;
 
         let params_holder = {
-            let _params_manager = self._params_manager.lock().await;
+            let _params_manager = self.params_manager.lock().await;
             _params_manager.get_params_holder()
         };
 
@@ -141,6 +162,8 @@ impl ProgramExecCtx {
             state_manager,
             coin_manager,
             registry,
+            params_manager,
+            privileges_manager,
         )
         .await;
 

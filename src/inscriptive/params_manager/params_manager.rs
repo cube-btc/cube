@@ -153,6 +153,16 @@ impl ParamsManager {
                                 u64::from_le_bytes(bytes);
                         }
                     }
+                    0x0E => {
+                        if let Ok(bytes) = value.as_ref().try_into() {
+                            params_holder.governance_contract_id = bytes;
+                        }
+                    }
+                    0x0F => {
+                        if let Ok(bytes) = value.as_ref().try_into() {
+                            params_holder.lp_contract_id = bytes;
+                        }
+                    }
                     _ => (),
                 },
                 PERIODIC_CHECK_TERMINATION_TAG => match key_bytes[1] {
@@ -1293,6 +1303,17 @@ impl ParamsManager {
         Ok(())
     }
 
+    /// Updates the Governance Contract ID.
+    pub fn set_governance_contract_id(&mut self, value: [u8; 32]) {
+        self.get_mut_ephemeral_params_holder()
+            .governance_contract_id = value;
+    }
+
+    /// Updates the LP Contract ID.
+    pub fn set_lp_contract_id(&mut self, value: [u8; 32]) {
+        self.get_mut_ephemeral_params_holder().lp_contract_id = value;
+    }
+
     /// Reverts the ephemeral changes associated with the last execution.
     pub fn rollback_last(&mut self) {
         self.restore_delta();
@@ -1492,6 +1513,14 @@ impl ParamsManager {
                     .contract_termination_check_period
                     .to_le_bytes()
                     .to_vec(),
+            )?;
+            tree.insert(
+                GOVERNANCE_CONTRACT_ID_SPECIAL_DB_KEY,
+                ephemeral_params_holder.governance_contract_id.to_vec(),
+            )?;
+            tree.insert(
+                LP_CONTRACT_ID_SPECIAL_DB_KEY,
+                ephemeral_params_holder.lp_contract_id.to_vec(),
             )?;
 
             tree.insert(

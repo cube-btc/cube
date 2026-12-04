@@ -1,5 +1,6 @@
 use crate::executive::stack::{stack_error::StackError, stack_holder::StackHolder};
 use crate::inscriptive::params_manager::params_holder::opcode_ops_params::OpcodeOpsParams;
+use crate::inscriptive::params_manager::params_manager::PARAMS_MANAGER;
 use serde::{Deserialize, Serialize};
 
 /// The `OP_UPDATE_PARAM` opcode.
@@ -8,7 +9,10 @@ use serde::{Deserialize, Serialize};
 pub struct OP_UPDATE_PARAM;
 
 impl OP_UPDATE_PARAM {
-    pub fn execute(stack_holder: &mut StackHolder) -> Result<(), StackError> {
+    pub fn execute(
+        stack_holder: &mut StackHolder,
+        _params_manager: &PARAMS_MANAGER,
+    ) -> Result<(), StackError> {
         // If this is not the active execution, return immediately.
         if !stack_holder.active_execution() {
             return Ok(());
