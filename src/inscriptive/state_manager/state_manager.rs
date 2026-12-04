@@ -3,6 +3,7 @@ use super::errors::construction_error::SMConstructionError;
 use super::errors::erase_contract_error::SMEraseContractError;
 use super::errors::insert_update_state_error::SMInsertUpdateStateError;
 use super::errors::register_error::SMRegisterContractError;
+use crate::inscriptive::baked::genesis_contracts::genesis_contracts::genesis_contract_ids;
 use crate::inscriptive::state_manager::errors::apply_changes_error::SMApplyChangesError;
 use crate::inscriptive::state_manager::errors::remove_state_error::SMRemoveStateError;
 use crate::operative::run_args::chain::Chain;
@@ -76,7 +77,24 @@ impl StateManager {
             in_memory_states.insert(contract_id, states);
         }
 
-        // 4 Construct the state manager.
+        // 4 Register the genesis contracts by default (if they are not already in the db).
+        let genesis_contract_ids = genesis_contract_ids();
+        for contract_id in genesis_contract_ids {
+            // 4.1 Skip if the genesis contract is already present.
+            if in_memory_states.contains_key(&contract_id) {
+                continue;
+            }
+
+            // 4.2 On-disk insertion. Opening the tree creates it since it does not exist.
+            states_db
+                .open_tree(contract_id)
+                .map_err(|e| SMConstructionError::TreeOpenError(contract_id, e))?;
+
+            // 4.3 In-memory insertion. Genesis contracts start with an empty state.
+            in_memory_states.insert(contract_id, HashMap::new());
+        }
+
+        // 5 Construct the state manager.
         let state_manager = StateManager {
             in_memory_states,
             on_disk_states: states_db,
@@ -84,10 +102,10 @@ impl StateManager {
             backup_of_delta: SMDelta::fresh_new(),
         };
 
-        // 5 Guard the state manager.
+        // 6 Guard the state manager.
         let guarded_state_manager = Arc::new(Mutex::new(state_manager));
 
-        // 6 Return the guarded state manager.
+        // 7 Return the guarded state manager.
         Ok(guarded_state_manager)
     }
 

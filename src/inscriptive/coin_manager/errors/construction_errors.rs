@@ -34,6 +34,10 @@ pub enum CMConstructionContractError {
     UnableToDeserializeAllocsSumFromTreeValue(CONTRACT_ID, usize, [u8; 32], Vec<u8>),
     UnableToDeserializeAllocValueFromTreeValue(CONTRACT_ID, usize, [u8; 32], Vec<u8>),
     AllocsSumExceedsTheContractBalance(CONTRACT_ID, SATOSHI_AMOUNT, SATOSHI_AMOUNT),
+    GenesisContractIdError(
+        crate::executive::executable::compiler::compiler_error::ProgramCompileError,
+    ),
+    GenesisContractDbInsertError(CONTRACT_ID, sled::Error),
 }
 
 /// Errors associated with constructing the `CoinHolder` struct.

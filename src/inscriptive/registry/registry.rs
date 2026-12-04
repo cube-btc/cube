@@ -7,6 +7,7 @@ use crate::inscriptive::flame_manager::flame_config::flame_config::FMAccountFlam
 use crate::inscriptive::registry::bodies::account_body::account_body::RMAccountBody;
 use crate::inscriptive::registry::bodies::contract_body::contract_body::RMContractBody;
 use crate::inscriptive::registry::delta::delta::RMDelta;
+use crate::inscriptive::baked::genesis_contracts::genesis_contracts::genesis_contracts;
 use crate::inscriptive::registry::errors::apply_changes_error::RMApplyChangesError;
 use crate::inscriptive::registry::errors::construction_error::RMConstructionError;
 use crate::inscriptive::registry::errors::erase_account_error::RMEraseAccountError;
@@ -390,6 +391,70 @@ impl Registry {
 
             // 5.8 Insert the contract body into the in-memory list of contracts.
             in_memory_contracts.insert(contract_id, contract_body);
+        }
+
+        // 6 Register the genesis contracts by default (if they are not already in the db).
+        for (contract_id, executable) in genesis_contracts() {
+            // 6.1 The contract id is the hardcoded one (guarded by `tests/genesis_contract_ids.rs`).
+
+            // 6.2 Skip if the genesis contract is already present.
+            if in_memory_contracts.contains_key(&contract_id) {
+                continue;
+            }
+
+            // 6.3 Compile the genesis executable to bytes (only needed for a fresh insertion).
+            let program_bytes = executable.compile().map_err(|e| {
+                RMConstructionError::GenesisContractProgramCompileError(
+                    executable.program_name().to_string(),
+                    e,
+                )
+            })?;
+
+            // 6.4 Genesis contracts start with a zero call counter and zero last activity timestamp.
+            let registry_index = in_memory_contracts.len() as u64;
+            let call_counter = 0u64;
+            let last_activity_timestamp = 0u64;
+
+            // 6.5 On-disk insertion.
+            {
+                let tree = contracts_db.open_tree(contract_id).map_err(|e| {
+                    RMConstructionError::GenesisContractTreeOpenError(contract_id, e)
+                })?;
+
+                tree.insert(
+                    REGISTRY_INDEX_SPECIAL_DB_KEY,
+                    registry_index.to_le_bytes().to_vec(),
+                )
+                .map_err(|e| RMConstructionError::GenesisContractDbInsertError(contract_id, e))?;
+
+                tree.insert(
+                    CALL_COUNTER_SPECIAL_DB_KEY,
+                    call_counter.to_le_bytes().to_vec(),
+                )
+                .map_err(|e| RMConstructionError::GenesisContractDbInsertError(contract_id, e))?;
+
+                tree.insert(
+                    LAST_ACTIVITY_TIMESTAMP_SPECIAL_DB_KEY,
+                    last_activity_timestamp.to_le_bytes().to_vec(),
+                )
+                .map_err(|e| RMConstructionError::GenesisContractDbInsertError(contract_id, e))?;
+
+                tree.insert(PROGRAM_BYTES_SPECIAL_DB_KEY, program_bytes.as_slice())
+                    .map_err(|e| {
+                        RMConstructionError::GenesisContractDbInsertError(contract_id, e)
+                    })?;
+            }
+
+            // 6.6 In-memory insertion.
+            in_memory_contracts.insert(
+                contract_id,
+                RMContractBody::new(
+                    registry_index,
+                    call_counter,
+                    last_activity_timestamp,
+                    executable,
+                ),
+            );
         }
 
         // 7 Rank accounts.

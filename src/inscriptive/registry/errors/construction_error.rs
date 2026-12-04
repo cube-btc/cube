@@ -1,4 +1,6 @@
-use crate::executive::executable::compiler::compiler_error::ProgramDecompileError;
+use crate::executive::executable::compiler::compiler_error::{
+    ProgramCompileError, ProgramDecompileError,
+};
 
 /// Account Key.
 type AccountKey = [u8; 32];
@@ -35,4 +37,10 @@ pub enum RMConstructionError {
     UnableToDeserializeContractLastActivityTimestampBytesFromTreeValue(ContractId, Vec<u8>),
     ContractProgramDecompileError(ContractId, ProgramDecompileError),
     InvalidContractDbKeyByte(ContractId, Vec<u8>),
+
+    /// Genesis contract related errors.
+    /// ------------------------------------------------------------
+    GenesisContractProgramCompileError(String, ProgramCompileError),
+    GenesisContractTreeOpenError(ContractId, sled::Error),
+    GenesisContractDbInsertError(ContractId, sled::Error),
 }

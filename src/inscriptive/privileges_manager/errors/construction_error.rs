@@ -43,4 +43,9 @@ pub enum PrivilegesManagerConstructionError {
     ContractLivenessFlagNotPresent(ContractId),
     ContractImmutabilityNotPresent(ContractId),
     ContractTaxExemptionsNotPresent(ContractId),
+    // Genesis contract related errors.
+    GenesisContractIdError(
+        crate::executive::executable::compiler::compiler_error::ProgramCompileError,
+    ),
+    GenesisContractDbInsertError(ContractId, sled::Error),
 }

@@ -1,3 +1,4 @@
+use crate::inscriptive::baked::genesis_contracts::genesis_contracts::genesis_contract_ids;
 use crate::inscriptive::coin_manager::bodies::account_body::account_body::CMAccountBody;
 use crate::inscriptive::coin_manager::bodies::contract_body::contract_body::CMContractBody;
 use crate::inscriptive::coin_manager::bodies::contract_body::shadow_space::shadow_space::ShadowSpace;
@@ -342,7 +343,74 @@ impl CoinManager {
             contract_bodies.insert(contract_id, contract_body);
         }
 
-        // 6 Construct the coin holder.
+        // 6 Register the genesis contracts by default (if they are not already in the db).
+        let genesis_contract_ids = genesis_contract_ids();
+        for contract_id in genesis_contract_ids {
+            // 6.1 Skip if the genesis contract is already present.
+            if contract_bodies.contains_key(&contract_id) {
+                continue;
+            }
+
+            // 6.2 Genesis contracts start with zero balance, zero allocs sum and zero vitality balance.
+            let initial_contract_balance_in_satoshis: u64 = 0;
+            let initial_contract_allocs_sum_in_satoshis: u64 = 0;
+            let initial_contract_vitality_balance_in_satoshis: i64 = 0;
+
+            // 6.3 On-disk insertion.
+            {
+                let tree = contracts_db.open_tree(contract_id).map_err(|e| {
+                    CMConstructionError::ContractConstructionError(
+                        CMConstructionContractError::TreeOpenError(contract_id, e),
+                    )
+                })?;
+
+                tree.insert(
+                    CONTRACT_BALANCE_SPECIAL_DB_KEY,
+                    initial_contract_balance_in_satoshis.to_le_bytes().to_vec(),
+                )
+                .map_err(|e| {
+                    CMConstructionError::ContractConstructionError(
+                        CMConstructionContractError::GenesisContractDbInsertError(contract_id, e),
+                    )
+                })?;
+
+                tree.insert(
+                    CONTRACT_ALLOCS_SUM_SPECIAL_DB_KEY,
+                    initial_contract_allocs_sum_in_satoshis
+                        .to_le_bytes()
+                        .to_vec(),
+                )
+                .map_err(|e| {
+                    CMConstructionError::ContractConstructionError(
+                        CMConstructionContractError::GenesisContractDbInsertError(contract_id, e),
+                    )
+                })?;
+
+                tree.insert(
+                    CONTRACT_VITALITY_BALANCE_SPECIAL_DB_KEY,
+                    initial_contract_vitality_balance_in_satoshis
+                        .to_le_bytes()
+                        .to_vec(),
+                )
+                .map_err(|e| {
+                    CMConstructionError::ContractConstructionError(
+                        CMConstructionContractError::GenesisContractDbInsertError(contract_id, e),
+                    )
+                })?;
+            }
+
+            // 6.4 In-memory insertion.
+            contract_bodies.insert(
+                contract_id,
+                CMContractBody::new(
+                    initial_contract_balance_in_satoshis,
+                    initial_contract_vitality_balance_in_satoshis,
+                    ShadowSpace::fresh_new(),
+                ),
+            );
+        }
+
+        // 7 Construct the coin holder.
         let coin_holder = CoinManager {
             in_memory_accounts: account_bodies,
             in_memory_contracts: contract_bodies,
@@ -352,10 +420,10 @@ impl CoinManager {
             backup_of_delta: CMDelta::fresh_new(),
         };
 
-        // 7 Guard the coin holder.
+        // 8 Guard the coin holder.
         let guarded_coin_holder = Arc::new(Mutex::new(coin_holder));
 
-        // 8 Return the guarded coin holder.
+        // 9 Return the guarded coin holder.
         Ok(guarded_coin_holder)
     }
 

@@ -1,3 +1,4 @@
+use crate::inscriptive::baked::genesis_contracts::genesis_contracts::genesis_contract_ids;
 use crate::inscriptive::privileges_manager::bodies::account_body::account_body::PrivilegesManagerAccountBody;
 use crate::inscriptive::privileges_manager::bodies::contract_body::contract_body::PrivilegesManagerContractBody;
 use crate::inscriptive::privileges_manager::delta::delta::PrivilegesManagerDelta;
@@ -365,7 +366,56 @@ impl PrivilegesManager {
             in_memory_contracts.insert(contract_id, contract_body);
         }
 
-        // 6 Construct the privileges manager.
+        // 6 Register the genesis contracts by default (if they are not already in the db).
+        let genesis_contract_ids = genesis_contract_ids();
+        for contract_id in genesis_contract_ids {
+            // 6.1 Skip if the genesis contract is already present.
+            if in_memory_contracts.contains_key(&contract_id) {
+                continue;
+            }
+
+            // 6.2 Genesis contracts are operational and IMMUTABLE, so they are exempt from the
+            // vitality occupancy tax and from termination.
+            let contract_body = PrivilegesManagerContractBody::new(
+                LivenessFlag::new_operational(),
+                true,
+                Exemption::new(None, None, None),
+            );
+
+            // 6.3 On-disk insertion.
+            {
+                let tree = contracts_db.open_tree(contract_id).map_err(|e| {
+                    PrivilegesManagerConstructionError::ContractsTreeOpenError(contract_id, e)
+                })?;
+                let insert_error = |e: sled::Error| {
+                    PrivilegesManagerConstructionError::GenesisContractDbInsertError(contract_id, e)
+                };
+
+                tree.insert(
+                    CONTRACT_LIVENESS_FLAG_SPECIAL_DB_KEY,
+                    contract_body.liveness_flag.to_bytes(),
+                )
+                .map_err(insert_error)?;
+
+                let immutability_byte = if contract_body.immutability { 1u8 } else { 0u8 };
+                tree.insert(
+                    CONTRACT_IMMUTABILITY_SPECIAL_DB_KEY,
+                    [immutability_byte].as_slice(),
+                )
+                .map_err(insert_error)?;
+
+                tree.insert(
+                    CONTRACT_TAX_EXEMPTIONS_SPECIAL_DB_KEY,
+                    contract_body.tax_exemptions.to_bytes(),
+                )
+                .map_err(insert_error)?;
+            }
+
+            // 6.4 In-memory insertion.
+            in_memory_contracts.insert(contract_id, contract_body);
+        }
+
+        // 7 Construct the privileges manager.
         let privileges_manager = PrivilegesManager {
             in_memory_accounts,
             in_memory_contracts,
@@ -375,10 +425,10 @@ impl PrivilegesManager {
             backup_of_delta: PrivilegesManagerDelta::fresh_new(),
         };
 
-        // 7 Guard the privileges manager.
+        // 8 Guard the privileges manager.
         let guarded_privileges_manager = Arc::new(Mutex::new(privileges_manager));
 
-        // 8 Return the guarded privileges manager.
+        // 9 Return the guarded privileges manager.
         Ok(guarded_privileges_manager)
     }
 
