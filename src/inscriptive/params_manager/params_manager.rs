@@ -4,7 +4,8 @@ use crate::inscriptive::params_manager::errors::param_update_errors::{
     PMConfiguredPlebToBeDestroyedRecoveryGapUpdateError, PMContractBinsizePpmTaxRateUpdateError,
     PMContractNonShadowedLiquidityPpmTaxRateUpdateError,
     PMContractShadowedLiquidityPpmTaxRateUpdateError, PMContractStatesizePpmTaxRateUpdateError,
-    PMContractTerminationCheckPeriodUpdateError, PMMutableContractToBeDestroyedGapUpdateError,
+    PMContractTerminationCheckPeriodUpdateError, PMFeeDistributionRatioPpmUpdateError,
+    PMMutableContractToBeDestroyedGapUpdateError,
     PMMutableContractVitalitySuckedTerminationValueUpdateError,
     PMUnconfiguredPlebInactivityTerminationPeriodUpdateError,
     PMUnconfiguredPlebToBeDestroyedRecoveryGapUpdateError,
@@ -16,7 +17,7 @@ use crate::inscriptive::params_manager::params_holder::params_holder::{
     CONTRACT_BINSIZE_PPM_TAX_RATE_CEILING, CONTRACT_NON_SHADOWED_LIQUIDITY_PPM_TAX_RATE_CEILING,
     CONTRACT_SHADOWED_LIQUIDITY_PPM_TAX_RATE_CEILING, CONTRACT_STATESIZE_PPM_TAX_RATE_CEILING,
     CONTRACT_TERMINATION_CHECK_PERIOD_CEILING, CONTRACT_TERMINATION_CHECK_PERIOD_FLOOR,
-    MUTABLE_CONTRACT_TO_BE_DESTROYED_GAP_SECONDS_CEILING,
+    FEE_DISTRIBUTION_RATIO_PPM_CEILING, MUTABLE_CONTRACT_TO_BE_DESTROYED_GAP_SECONDS_CEILING,
     MUTABLE_CONTRACT_TO_BE_DESTROYED_GAP_SECONDS_FLOOR,
     MUTABLE_CONTRACT_VITALITY_SUCKED_TERMINATION_VALUE_CEILING,
     MUTABLE_CONTRACT_VITALITY_SUCKED_TERMINATION_VALUE_FLOOR, PLEB_INACTIVITY_PERIOD_FLOOR,
@@ -161,6 +162,11 @@ impl ParamsManager {
                     0x0F => {
                         if let Ok(bytes) = value.as_ref().try_into() {
                             params_holder.lp_contract_id = bytes;
+                        }
+                    }
+                    0x10 => {
+                        if let Ok(bytes) = value.as_ref().try_into() {
+                            params_holder.fee_distribution_ratio_ppm = u64::from_le_bytes(bytes);
                         }
                     }
                     _ => (),
@@ -1314,6 +1320,23 @@ impl ParamsManager {
         self.get_mut_ephemeral_params_holder().lp_contract_id = value;
     }
 
+    /// Updates the fee distribution ratio in PPM.
+    pub fn set_fee_distribution_ratio_ppm(
+        &mut self,
+        value: u64,
+    ) -> Result<(), PMFeeDistributionRatioPpmUpdateError> {
+        if value > FEE_DISTRIBUTION_RATIO_PPM_CEILING {
+            return Err(PMFeeDistributionRatioPpmUpdateError::AboveCeiling(
+                value,
+                FEE_DISTRIBUTION_RATIO_PPM_CEILING,
+            ));
+        }
+
+        self.get_mut_ephemeral_params_holder()
+            .fee_distribution_ratio_ppm = value;
+        Ok(())
+    }
+
     /// Reverts the ephemeral changes associated with the last execution.
     pub fn rollback_last(&mut self) {
         self.restore_delta();
@@ -1521,6 +1544,13 @@ impl ParamsManager {
             tree.insert(
                 LP_CONTRACT_ID_SPECIAL_DB_KEY,
                 ephemeral_params_holder.lp_contract_id.to_vec(),
+            )?;
+            tree.insert(
+                FEE_DISTRIBUTION_RATIO_PPM_SPECIAL_DB_KEY,
+                ephemeral_params_holder
+                    .fee_distribution_ratio_ppm
+                    .to_le_bytes()
+                    .to_vec(),
             )?;
 
             tree.insert(

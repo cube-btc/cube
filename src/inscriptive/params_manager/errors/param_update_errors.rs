@@ -60,6 +60,12 @@ pub enum PMContractShadowedLiquidityPpmTaxRateUpdateError {
     AboveCeiling(u64, u64),
 }
 
+/// Errors associated with updating the fee distribution ratio in PPM.
+#[derive(Debug, Clone)]
+pub enum PMFeeDistributionRatioPpmUpdateError {
+    AboveCeiling(u64, u64),
+}
+
 /// Errors associated with updating a contract non-shadowed liquidity PPM tax rate.
 #[derive(Debug, Clone)]
 pub enum PMContractNonShadowedLiquidityPpmTaxRateUpdateError {

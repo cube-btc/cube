@@ -124,6 +124,14 @@ pub const CONTRACT_TERMINATION_CHECK_PERIOD_FLOOR: u64 = 128;
 /// Set to 10,000,000 batch heights. The Governance Contract can never set the batch height above this value.
 pub const CONTRACT_TERMINATION_CHECK_PERIOD_CEILING: u64 = 10_000_000;
 
+/// The default fee distribution ratio in PPM. This in a million goes to the LP contract, and the rest goes to The Governance Contract.
+/// Initially set to 50%. Subject to change via The Governance Contract.
+const FEE_DISTRIBUTION_RATIO_PPM_DEFAULT: u64 = 500_000;
+
+/// The maximum possible value which the fee distribution ratio can be set to. (All goes to the LP contract if set to the ceiling 100%.)
+/// Set to 100% (1_000_000 PPM). The Governance Contract can never set the ratio above this value.
+pub const FEE_DISTRIBUTION_RATIO_PPM_CEILING: u64 = 1_000_000;
+
 /// Holder for protocol-level params.
 #[derive(Clone, Debug)]
 pub struct ParamsHolder {
@@ -163,6 +171,8 @@ pub struct ParamsHolder {
     // Initially set to their genesis values (see `inscriptive/baked`). Subject to change via The Governance Contract.
     pub governance_contract_id: [u8; 32],
     pub lp_contract_id: [u8; 32],
+    // Fee distributions.
+    pub fee_distribution_ratio_ppm: u64,
     // Opcode ops parameters.
     pub opcode_ops: OpcodeOpsParams,
 }
@@ -214,6 +224,8 @@ impl ParamsHolder {
             // Well-known contract ids (genesis values).
             governance_contract_id: GENESIS_GOVERNANCE_CONTRACT_ID,
             lp_contract_id: GENESIS_LP_CONTRACT_ID,
+            // Fee distribution ratio in PPM.
+            fee_distribution_ratio_ppm: FEE_DISTRIBUTION_RATIO_PPM_DEFAULT,
             // Opcode ops parameters.
             opcode_ops: OpcodeOpsParams::origin(),
         }
