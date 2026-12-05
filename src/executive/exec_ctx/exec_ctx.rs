@@ -69,7 +69,7 @@ pub struct ExecCtx {
     pub privileges_manager: PRIVILEGES_MANAGER,
 
     // The local params manager of the Engine.
-    pub _params_manager: PARAMS_MANAGER,
+    pub params_manager: PARAMS_MANAGER,
 
     /// Optional append-only archival store for full batch history (`ResourceMode::Archival`).
     pub archival_manager: Option<ARCHIVAL_MANAGER>,
@@ -105,7 +105,7 @@ impl ExecCtx {
             flame_manager,
             state_manager,
             privileges_manager,
-            _params_manager: params_manager,
+            params_manager,
             archival_manager,
         };
 
@@ -117,7 +117,7 @@ impl ExecCtx {
     ///
     /// Fetch once per batch (or per standalone entry execution) and pass by reference.
     pub(crate) async fn get_params_holder(&self) -> ParamsHolder {
-        let _params_manager = self._params_manager.lock().await;
+        let _params_manager = self.params_manager.lock().await;
         _params_manager.get_params_holder()
     }
 
@@ -152,6 +152,11 @@ impl ExecCtx {
         {
             self.privileges_manager.lock().await.pre_execution();
         }
+
+        // 7 Pre-execution params manager.
+        {
+            self.params_manager.lock().await.pre_execution();
+        }
     }
 
     /// Rolls back the last execution of the `ExecCtx` due to a failed individual Entry execution.
@@ -185,6 +190,11 @@ impl ExecCtx {
         {
             self.privileges_manager.lock().await.rollback_last();
         }
+
+        // 7 Rollback last params manager.
+        {
+            self.params_manager.lock().await.rollback_last();
+        }
     }
 
     /// Flushes all the changes in the `ExecCtx`.
@@ -217,6 +227,11 @@ impl ExecCtx {
         // 6 Flush privileges manager ephemerals.
         {
             self.privileges_manager.lock().await.flush_delta();
+        }
+
+        // 7 Flush params manager ephemerals.
+        {
+            self.params_manager.lock().await.flush_delta();
         }
     }
 
@@ -310,28 +325,36 @@ impl ExecCtx {
             }
         }
 
-        // 12 Update tips in the sync manager.
+        // 12 Apply changes to the params manager.
         {
-            // 12.1 Lock the sync manager.
+            let mut _params_manager = self.params_manager.lock().await;
+            if let Err(error) = _params_manager.apply_changes() {
+                return Err(ApplyChangesError::ParamsManagerApplyChangesError(error));
+            }
+        }
+
+        // 13 Update tips in the sync manager.
+        {
+            // 13.1 Lock the sync manager.
             let mut _sync_manager = self.sync_manager.lock().await;
 
-            // 12.2 Update the cube batch sync height tip.
+            // 13.2 Update the cube batch sync height tip.
             _sync_manager.set_cube_batch_sync_height_tip(new_batch_height);
 
-            // 12.3 Update the payload tip.
+            // 13.3 Update the payload tip.
             _sync_manager.set_payload_tip(new_payload);
         }
 
-        // 13 Safe-remove spent lift tx inputs from the utxo set (as this may be in-flight execution).
+        // 14 Safe-remove spent lift tx inputs from the utxo set (as this may be in-flight execution).
         {
-            // 13.1 Lock the utxo set.
+            // 14.1 Lock the utxo set.
             let mut _utxo_set = self.utxo_set.lock().await;
 
-            // 13.2 Safe-remove spent lift tx inputs from the utxo set.
+            // 14.2 Safe-remove spent lift tx inputs from the utxo set.
             _utxo_set.safe_remove_utxos(spent_bitcoin_tx_inputs);
         }
 
-        // 14 Insert the batch record into the archival manager.
+        // 15 Insert the batch record into the archival manager.
         if let Some(archival_manager) = self.archival_manager.as_ref() {
             archival_manager
                 .lock()
@@ -340,12 +363,12 @@ impl ExecCtx {
                 .map_err(ApplyChangesError::ArchivalManagerInsertBatchRecordError)?;
         }
 
-        // 15 Flush the changes.
+        // 16 Flush the changes.
         {
             self.flush().await;
         }
 
-        // 16 Return Ok.
+        // 17 Return Ok.
         Ok(())
     }
 
@@ -747,7 +770,13 @@ impl ExecCtx {
             }
         }
 
-        // 29 Verify the aggregate BLS signature.
+        // 29 Sum post-subsidy fees across all executed entries.
+        let total_batch_fees_post_subsidy: u64 = executed_entry_fees
+            .iter()
+            .map(EntryFees::total_fees_post_subsidy)
+            .sum();
+
+        // 30 Verify the aggregate BLS signature.
         if !bls_verify_aggregate(
             executed_entry_account_bls_keys,
             executed_entry_sighashes,
@@ -756,7 +785,59 @@ impl ExecCtx {
             return Err(BatchExecutionError::AggregateBLSSignatureVerificationError);
         }
 
-        // 30 Construct the batch record.
+        // 31 Split batch fees between the LP and Governance contracts by `fee_distribution_ratio_ppm`.
+        // `fee_distribution_ratio_ppm / 1_000_000` goes to the LP contract; the remainder goes to Governance.
+        // Then deduct the Bitcoin miner fee from the Governance contract.
+        // Ephemeral coin-manager balance updates are persisted by `apply_changes` below.
+        let lp_contract_fees_split = (total_batch_fees_post_subsidy as u128
+            * params_holder.fee_distribution_ratio_ppm as u128
+            / 1_000_000u128) as u64;
+        let governance_contract_fees_split = total_batch_fees_post_subsidy - lp_contract_fees_split;
+        let bitcoin_miner_fee_in_satoshis = batch_container
+            .signed_batch_txn
+            .bitcoin_miner_fee_in_satoshis()
+            .ok_or(BatchExecutionError::BitcoinMinerFeeCalculationError)?;
+
+        {
+            let mut _coin_manager = self.coin_manager.lock().await;
+
+            if lp_contract_fees_split > 0 {
+                _coin_manager
+                    .contract_balance_up(params_holder.lp_contract_id, lp_contract_fees_split)
+                    .map_err(BatchExecutionError::FeeDistributionLpContractBalanceUpError)?;
+            }
+
+            if governance_contract_fees_split > 0 {
+                _coin_manager
+                    .contract_balance_up(
+                        params_holder.governance_contract_id,
+                        governance_contract_fees_split,
+                    )
+                    .map_err(
+                        BatchExecutionError::FeeDistributionGovernanceContractBalanceUpError,
+                    )?;
+            }
+
+            if bitcoin_miner_fee_in_satoshis > 0 {
+                _coin_manager
+                    .contract_balance_down(
+                        params_holder.governance_contract_id,
+                        bitcoin_miner_fee_in_satoshis,
+                    )
+                    .map_err(
+                        BatchExecutionError::GovernanceContractBitcoinMinerFeeDeductionError,
+                    )?;
+            }
+        }
+
+        // 32 Run periodic account/contract termination (tax, mark, destroy).
+        // Mutations land in manager deltas and are persisted by apply_changes below.
+        let (lp_contract_vitality_tax_split, governance_contract_vitality_tax_split) = self
+            .periodic_termination(new_batch_height, batch_timestamp, &params_holder)
+            .await
+            .map_err(BatchExecutionError::PeriodicTerminationError)?;
+
+        // 33 Construct the batch record (includes historical fee / tax / miner-fee splits).
         let batch_record = BatchRecord::new(
             batch_container.clone(),
             batch_timestamp,
@@ -768,18 +849,15 @@ impl ExecCtx {
             expired_projector_outpoints.clone(),
             new_payload.clone(),
             new_projector.clone(),
+            lp_contract_fees_split,
+            governance_contract_fees_split,
+            lp_contract_vitality_tax_split,
+            governance_contract_vitality_tax_split,
+            bitcoin_miner_fee_in_satoshis,
         )
         .ok_or(BatchExecutionError::ExecutedEntryIdError)?;
 
-        // 31 Run periodic account/contract termination (tax, mark, destroy).
-        // Mutations land in manager deltas and are persisted by apply_changes below.
-        {
-            self.periodic_termination(new_batch_height, batch_timestamp, &params_holder)
-                .await
-                .map_err(BatchExecutionError::PeriodicTerminationError)?;
-        }
-
-        // 32 Apply the batch record (and termination deltas) to local managers,
+        // 34 Apply the batch record (and fee-distribution / termination deltas) to local managers,
         // sync tips, utxo, and archival store.
         {
             self.apply_changes(&batch_record)
@@ -787,7 +865,7 @@ impl ExecCtx {
                 .map_err(BatchExecutionError::ApplyChangesError)?;
         }
 
-        // 33 Return the batch record.
+        // 35 Return the batch record.
         Ok(batch_record)
     }
 

@@ -168,7 +168,8 @@ impl ExecCtx {
         Ok(EntryFees::Config {
             base_fee,
             config_byte_fee,
-            total_pre_subsidy: fees_pre_subsidy,
+            total_fees_pre_subsidy: fees_pre_subsidy,
+            total_fees_post_subsidy: fees_after_subsidy,
             subsidy_breakdown,
         })
     }

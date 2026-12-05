@@ -13,6 +13,7 @@ pub enum ApplyChangesError {
     RegistryApplyChangesError(RMApplyChangesError),
     StateManagerApplyChangesError(SMApplyChangesError),
     PrivilegesManagerApplyChangesError(sled::Error),
+    ParamsManagerApplyChangesError(sled::Error),
     FlameManagerApplyChangesError(FMApplyChangesError),
     ArchivalManagerInsertBatchRecordError(ArchivalManagerInsertBatchRecordError),
 }

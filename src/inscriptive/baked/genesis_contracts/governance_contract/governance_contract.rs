@@ -14,6 +14,10 @@ pub const GENESIS_GOVERNANCE_CONTRACT_ID: [u8; 32] = [
     0x5b, 0x03, 0x81, 0x2c, 0xdd, 0xab, 0xc0, 0x29, 0x9f, 0x25, 0x73, 0xe8, 0x19, 0x89, 0x19, 0xe0,
 ];
 
+/// Initial on-disk / in-memory satoshi balance of the genesis Governance contract.
+/// Seeded at 1 BTC (100_000_000 sats).
+pub const GENESIS_GOVERNANCE_CONTRACT_INITIAL_BALANCE_IN_SATOSHIS: u64 = 1_000;
+
 // PLACEHOLDER GOVERNANCE CONTRACT
 pub fn genesis_governance_contract() -> Program {
     let method = ProgramMethod::new(

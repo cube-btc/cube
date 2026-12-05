@@ -1,4 +1,7 @@
 use crate::inscriptive::baked::genesis_contracts::genesis_contracts::genesis_contract_ids;
+use crate::inscriptive::baked::genesis_contracts::governance_contract::governance_contract::{
+    GENESIS_GOVERNANCE_CONTRACT_ID, GENESIS_GOVERNANCE_CONTRACT_INITIAL_BALANCE_IN_SATOSHIS,
+};
 use crate::inscriptive::coin_manager::bodies::account_body::account_body::CMAccountBody;
 use crate::inscriptive::coin_manager::bodies::contract_body::contract_body::CMContractBody;
 use crate::inscriptive::coin_manager::bodies::contract_body::shadow_space::shadow_space::ShadowSpace;
@@ -351,8 +354,14 @@ impl CoinManager {
                 continue;
             }
 
-            // 6.2 Genesis contracts start with zero balance, zero allocs sum and zero vitality balance.
-            let initial_contract_balance_in_satoshis: u64 = 0;
+            // 6.2 Genesis contracts start with zero allocs sum and zero vitality balance.
+            // Governance is seeded from baked; LP starts at zero.
+            let initial_contract_balance_in_satoshis: u64 =
+                if contract_id == GENESIS_GOVERNANCE_CONTRACT_ID {
+                    GENESIS_GOVERNANCE_CONTRACT_INITIAL_BALANCE_IN_SATOSHIS
+                } else {
+                    0
+                };
             let initial_contract_allocs_sum_in_satoshis: u64 = 0;
             let initial_contract_vitality_balance_in_satoshis: i64 = 0;
 

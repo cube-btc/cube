@@ -9,13 +9,18 @@ const PPM_DENOMINATOR: u128 = 1_000_000;
 
 impl ExecCtx {
     /// Executes a periodic termination.
+    ///
+    /// Returns `(lp_contract_vitality_tax_split, governance_contract_vitality_tax_split)`
+    /// in satoshis. Both are zero when no contract period check ran or no tax was collected.
     pub(crate) async fn periodic_termination(
         &mut self,
         current_execution_batch_height: u64,
         current_execution_timestamp: u64,
         params_holder: &ParamsHolder,
-    ) -> Result<(), TerminationError> {
+    ) -> Result<(u64, u64), TerminationError> {
         // 1 `params_holder` is provided by the caller (fetched once per batch).
+        let mut lp_contract_vitality_tax_split: u64 = 0;
+        let mut governance_contract_vitality_tax_split: u64 = 0;
 
         // 2 Get certain related parameters from the params holder.
         let (
@@ -31,6 +36,9 @@ impl ExecCtx {
             contract_statesize_ppm_tax_rate,
             contract_shadowed_liquidity_ppm_tax_rate,
             contract_non_shadowed_liquidity_ppm_tax_rate,
+            fee_distribution_ratio_ppm,
+            lp_contract_id,
+            governance_contract_id,
         ) = (
             params_holder.account_termination_check_period,
             params_holder.contract_termination_check_period,
@@ -44,6 +52,9 @@ impl ExecCtx {
             params_holder.contract_statesize_ppm_tax_rate,
             params_holder.contract_shadowed_liquidity_ppm_tax_rate,
             params_holder.contract_non_shadowed_liquidity_ppm_tax_rate,
+            params_holder.fee_distribution_ratio_ppm,
+            params_holder.lp_contract_id,
+            params_holder.governance_contract_id,
         );
 
         // 3 Get the latest cube batch height periodic check tips from the sync manager.
@@ -305,6 +316,9 @@ impl ExecCtx {
 
                     if !mutable_contracts_to_tax.is_empty() {
                         let mut coin_manager = self.coin_manager.lock().await;
+
+                        // Apply vitality occupancy tax and sum the collected taxes.
+                        let mut total_vitality_taxes: u64 = 0;
                         for (contract_id, tax_in_satoshis) in mutable_contracts_to_tax {
                             coin_manager
                                 .contract_vitality_balance_down(contract_id, tax_in_satoshis)
@@ -314,6 +328,35 @@ impl ExecCtx {
                                         error,
                                     )
                                 })?;
+                            total_vitality_taxes =
+                                total_vitality_taxes.saturating_add(tax_in_satoshis);
+                        }
+
+                        // Split summed vitality taxes between the LP and Governance contracts
+                        // by `fee_distribution_ratio_ppm` (same rules as batch entry-fee distribution).
+                        lp_contract_vitality_tax_split =
+                            (total_vitality_taxes as u128 * fee_distribution_ratio_ppm as u128
+                                / PPM_DENOMINATOR) as u64;
+                        governance_contract_vitality_tax_split =
+                            total_vitality_taxes - lp_contract_vitality_tax_split;
+
+                        if lp_contract_vitality_tax_split > 0 {
+                            coin_manager
+                                .contract_balance_up(lp_contract_id, lp_contract_vitality_tax_split)
+                                .map_err(
+                                    TerminationError::UnableToDistributeVitalityTaxToLpContract,
+                                )?;
+                        }
+
+                        if governance_contract_vitality_tax_split > 0 {
+                            coin_manager
+                                .contract_balance_up(
+                                    governance_contract_id,
+                                    governance_contract_vitality_tax_split,
+                                )
+                                .map_err(
+                                    TerminationError::UnableToDistributeVitalityTaxToGovernanceContract,
+                                )?;
                         }
                     }
                 }
@@ -394,7 +437,10 @@ impl ExecCtx {
             }
         }
 
-        Ok(())
+        Ok((
+            lp_contract_vitality_tax_split,
+            governance_contract_vitality_tax_split,
+        ))
     }
 
     /// Destroys an account across all managers that hold account state.

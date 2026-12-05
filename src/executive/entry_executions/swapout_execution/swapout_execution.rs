@@ -161,7 +161,8 @@ impl ExecCtx {
         // 7 Return the entry fees.
         Ok(EntryFees::Swapout {
             base_fee,
-            total_pre_subsidy: fees_pre_subsidy,
+            total_fees_pre_subsidy: fees_pre_subsidy,
+            total_fees_post_subsidy: fees_after_subsidy,
             subsidy_breakdown,
         })
     }

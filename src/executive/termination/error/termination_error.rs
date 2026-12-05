@@ -1,4 +1,6 @@
-use crate::inscriptive::coin_manager::errors::balance_update_errors::CMContractVitalityBalanceDownError;
+use crate::inscriptive::coin_manager::errors::balance_update_errors::{
+    CMContractBalanceUpError, CMContractVitalityBalanceDownError,
+};
 use crate::inscriptive::coin_manager::errors::erase_account_error::CMEraseAccountError;
 use crate::inscriptive::coin_manager::errors::erase_contract_error::CMEraseContractError;
 use crate::inscriptive::flame_manager::errors::erase_account_error::FMEraseAccountError;
@@ -33,6 +35,12 @@ pub enum TerminationError {
 
     /// Unable to apply occupancy tax by decreasing contract vitality.
     UnableToApplyContractVitalityTax(ContractId, CMContractVitalityBalanceDownError),
+
+    /// Unable to credit the LP contract with its share of summed vitality taxes.
+    UnableToDistributeVitalityTaxToLpContract(CMContractBalanceUpError),
+
+    /// Unable to credit the Governance contract with its share of summed vitality taxes.
+    UnableToDistributeVitalityTaxToGovernanceContract(CMContractBalanceUpError),
 
     /// Unable to bury an account in the graveyard.
     UnableToBuryAccount(AccountKey, GraveyardBuryAccountError),

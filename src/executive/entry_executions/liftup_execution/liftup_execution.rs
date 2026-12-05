@@ -99,6 +99,8 @@ impl ExecCtx {
         };
 
         // 7 Registry / registration first; fee subsidy only for registered roots and only when PM exemptions exist.
+        // Defaults to pre-subsidy fees (e.g. unregistered roots have no subsidy applied).
+        let mut fees_after_subsidy = fees_pre_subsidy;
         let mut subsidy_breakdown: Option<ExemptionSubsidyBreakdown> = None;
 
         match root_account {
@@ -154,7 +156,7 @@ impl ExecCtx {
                         LiftupExecutionError::RegisteredButUnconfiguredRootAccountSyncWithRegistryError(e)
                     })?;
 
-                let (fees_after_subsidy, bd) = self
+                let (after, bd) = self
                     .apply_subsidy_liftup(
                         account_key,
                         execution_timestamp,
@@ -164,6 +166,7 @@ impl ExecCtx {
                     )
                     .await?;
 
+                fees_after_subsidy = after;
                 subsidy_breakdown = bd;
 
                 let liftup_value_after_fees_in_satoshis =
@@ -187,7 +190,7 @@ impl ExecCtx {
                         LiftupExecutionError::RegisteredAndConfiguredRootAccountSyncWithRegistryError(e)
                     })?;
 
-                let (fees_after_subsidy, bd) = self
+                let (after, bd) = self
                     .apply_subsidy_liftup(
                         account_key,
                         execution_timestamp,
@@ -197,6 +200,7 @@ impl ExecCtx {
                     )
                     .await?;
 
+                fees_after_subsidy = after;
                 subsidy_breakdown = bd;
 
                 let liftup_value_after_fees_in_satoshis =
@@ -216,7 +220,8 @@ impl ExecCtx {
         Ok(EntryFees::Liftup {
             base_fee,
             per_lifts_sum_fee,
-            total_pre_subsidy: fees_pre_subsidy,
+            total_fees_pre_subsidy: fees_pre_subsidy,
+            total_fees_post_subsidy: fees_after_subsidy,
             subsidy_breakdown,
         })
     }

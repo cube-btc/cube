@@ -314,6 +314,24 @@ impl SignedBatchTxn {
         let first = sha256(&preimage);
         Txid::from_byte_array(sha256(&first))
     }
+
+    /// Returns the Bitcoin miner fee in satoshis:
+    /// `sum(input values) - sum(output values)`.
+    ///
+    /// Returns `None` if the outputs exceed the inputs (invalid fee).
+    pub fn bitcoin_miner_fee_in_satoshis(&self) -> Option<u64> {
+        let inputs_sum: u64 = self
+            .tx_inputs
+            .iter()
+            .map(|(_, txout, _)| txout.value.to_sat())
+            .sum();
+        let outputs_sum: u64 = self
+            .tx_outputs
+            .iter()
+            .map(|txout| txout.value.to_sat())
+            .sum();
+        inputs_sum.checked_sub(outputs_sum)
+    }
 }
 
 fn push_outpoint(buf: &mut Vec<u8>, outpoint: &OutPoint) {

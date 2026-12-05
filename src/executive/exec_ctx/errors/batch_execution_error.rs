@@ -12,6 +12,9 @@ use crate::executive::entry_executions::move_execution::error::move_execution_er
 use crate::executive::entry_executions::swapout_execution::error::swapout_execution_error::SwapoutExecutionError;
 use crate::executive::exec_ctx::errors::apply_changes_error::ApplyChangesError;
 use crate::executive::termination::error::termination_error::TerminationError;
+use crate::inscriptive::coin_manager::errors::balance_update_errors::{
+    CMContractBalanceDownError, CMContractBalanceUpError,
+};
 use bitcoin::OutPoint;
 
 /// A type alias for the current batch sync height tip.
@@ -57,6 +60,10 @@ pub enum BatchExecutionError {
     ConfigSighashError(ConfigSighashError),
     AggregateBLSSignatureVerificationError,
     ExecutedEntryIdError,
+    FeeDistributionLpContractBalanceUpError(CMContractBalanceUpError),
+    FeeDistributionGovernanceContractBalanceUpError(CMContractBalanceUpError),
+    BitcoinMinerFeeCalculationError,
+    GovernanceContractBitcoinMinerFeeDeductionError(CMContractBalanceDownError),
     PeriodicTerminationError(TerminationError),
     ApplyChangesError(ApplyChangesError),
 }

@@ -31,6 +31,16 @@ pub struct BatchRecord {
     pub new_payload: Payload,
     pub new_projector: Option<Projector>,
     pub batch_container: BatchContainer,
+    /// Entry-fee share credited to the LP contract (satoshis).
+    pub lp_contract_fees_split: u64,
+    /// Entry-fee share credited to the Governance contract (satoshis).
+    pub governance_contract_fees_split: u64,
+    /// Vitality-tax share credited to the LP contract (satoshis).
+    pub lp_contract_vitality_tax_split: u64,
+    /// Vitality-tax share credited to the Governance contract (satoshis).
+    pub governance_contract_vitality_tax_split: u64,
+    /// Bitcoin miner fee deducted from the Governance contract (satoshis).
+    pub bitcoin_miner_fee_in_satoshis: u64,
 }
 
 impl BatchRecord {
@@ -46,6 +56,11 @@ impl BatchRecord {
         expired_projector_outpoints: Vec<OutPoint>,
         new_payload: Payload,
         new_projector: Option<Projector>,
+        lp_contract_fees_split: u64,
+        governance_contract_fees_split: u64,
+        lp_contract_vitality_tax_split: u64,
+        governance_contract_vitality_tax_split: u64,
+        bitcoin_miner_fee_in_satoshis: u64,
     ) -> Option<Self> {
         // 1 Get the batch height.
         let batch_height = batch_container.batch_height();
@@ -73,6 +88,11 @@ impl BatchRecord {
             expired_projector_outpoints,
             new_payload,
             new_projector,
+            lp_contract_fees_split,
+            governance_contract_fees_split,
+            lp_contract_vitality_tax_split,
+            governance_contract_vitality_tax_split,
+            bitcoin_miner_fee_in_satoshis,
         };
 
         // 5 Return the batch record.
@@ -169,6 +189,27 @@ impl BatchRecord {
                 Some(projector) => projector.json(),
                 None => Value::Null,
             },
+        );
+
+        obj.insert(
+            "lp_contract_fees_split".to_string(),
+            Value::Number(self.lp_contract_fees_split.into()),
+        );
+        obj.insert(
+            "governance_contract_fees_split".to_string(),
+            Value::Number(self.governance_contract_fees_split.into()),
+        );
+        obj.insert(
+            "lp_contract_vitality_tax_split".to_string(),
+            Value::Number(self.lp_contract_vitality_tax_split.into()),
+        );
+        obj.insert(
+            "governance_contract_vitality_tax_split".to_string(),
+            Value::Number(self.governance_contract_vitality_tax_split.into()),
+        );
+        obj.insert(
+            "bitcoin_miner_fee_in_satoshis".to_string(),
+            Value::Number(self.bitcoin_miner_fee_in_satoshis.into()),
         );
 
         Value::Object(obj)
